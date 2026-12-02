@@ -1,0 +1,54 @@
+
+import passport from "passport";
+import googlePassport from "passport-google-oauth20";
+import dotenv from "dotenv";
+
+import User from "../model/userdata.js";
+dotenv.config({ path: "./.env" });
+
+const GoogleStrategy = googlePassport.Strategy;
+
+passport.use(
+    new GoogleStrategy(
+        {
+            clientID: process.env.CLIENT_ID,
+            clientSecret: process.env.CLIENT_SECRET,
+            callbackURL: process.env.CALLBACK_URL,
+        },
+        async (accessToken, refreshToken, profile, done) => {
+            try {
+                let user = await User.findOne({
+                    googleId: profile.id,
+                });
+
+                if (!user) {
+                    user = await User.create({
+                        googleId: profile.id,
+                        name: profile.displayName,
+                        email: profile.emails?.[0]?.value,
+                    });
+                }
+
+                return done(null, user);
+
+            } catch (error) {
+                return done(error, null);
+            }
+        }
+    )
+);
+
+passport.serializeUser((user, done) => {
+    done(null, user.id);
+});
+
+passport.deserializeUser(async (id, done) => {
+    try {
+        const user = await User.findById(id);
+        return done(null, user);
+    } catch (error) {
+        return done(error, null);
+    }
+});
+
+export default passport;
